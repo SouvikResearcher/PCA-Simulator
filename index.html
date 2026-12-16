@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PCA step by step</title>
+<meta name="claude:search" content="An interactive step-by-step simulator of principal component analysis. Enter any number of samples and features, then walk through mean and standard deviation, standardization, the covariance matrix, eigenvalues from the characteristic polynomial, eigenvectors, explained variance and projection onto the principal components, with every formula and substituted number shown. A bold cobalt-blue page with a step rail on the left, highlighter-yellow marks on the cells being computed and a day and night mode. A PCA calculator, dimensionality reduction walkthrough and eigen decomposition visualizer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0e1c);--ink:light-dark(#0d0d12,#eceef6);--mute:light-dark(#5a5d6b,#9aa0b8);--pru:light-dark(#1f3fff,#6f8cff);--car:light-dark(#ff5a36,#ff7a5c);--hl:#ffd23f;--panel:light-dark(#f2f3f7,#141a30);--rule:light-dark(#d6d8e1,#262d48);--band:light-dark(#1f3fff,#16205a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0;letter-spacing:-.01em}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1320px;margin:0 auto}
+.scroll{overflow-x:auto}
+button,input,select{font:inherit;color:inherit}
+button,select{min-height:44px;padding:0 16px;border:2px solid var(--ink);background:var(--bg);border-radius:0;cursor:pointer;font-size:16px;font-weight:500}
+button:hover{background:var(--hl);color:#0d0d12}
+button.pri{background:var(--pru);color:var(--bg);border-color:var(--pru)}
+button.pri:hover{background:var(--hl);color:#0d0d12;border-color:var(--hl)}
+button:disabled{opacity:.4;cursor:default;background:var(--bg);color:inherit}
+:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff;padding-bottom:28px}
+.hd{display:flex;gap:16px;align-items:start;justify-content:space-between}
+.top h1{font-size:clamp(36px,6vw,64px);max-width:18ch}
+.top p{max-width:66ch;margin:14px 0 0;color:#dfe5ff;font-size:17px}
+#theme{display:flex;align-items:center;gap:8px;flex:none;background:transparent;color:#fff;border-color:#fff}
+#theme:hover{background:var(--hl);color:#0d0d12;border-color:var(--hl)}
+#theme svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+kbd{font:inherit;font-size:14px;border:1px solid currentColor;padding:0 5px}
+.ctr{display:flex;flex-wrap:wrap;align-items:end;gap:12px 18px;margin-top:26px;padding-top:20px;border-top:1px solid rgba(255,255,255,.35)}
+.ctr>label,.ctr>div{display:flex;flex-direction:column;font-size:14px;font-weight:600;gap:4px}
+.stp{display:flex;align-items:center;border:2px solid #fff}
+.stp button{border:0;min-width:44px;padding:0;background:none;font-size:20px;color:#fff}
+.stp button:disabled{background:none;color:#fff}
+.stp output{min-width:30px;text-align:center;font-size:17px;font-weight:600}
+.top select{background:transparent;color:#fff;border-color:#fff}
+.top select option{color:#0d0d12}
+.ctr .ck{flex-direction:row;align-items:center;gap:8px;font-weight:400;font-size:15px;min-height:44px}
+.ck input{width:20px;height:20px;accent-color:var(--hl)}
+.ctr a{color:var(--hl);font-size:15px;align-self:center;font-weight:600}
+</style>
+<header class="band top"><div class="wrap">
+<div class="hd"><h1>PCA, worked out step by step</h1><button id="theme" aria-label="Switch day or night mode"></button></div>
+<p>Enter any data set and follow principal component analysis from raw numbers to principal components: every formula, every substituted value, every matrix filling in as it is computed. It opens on the 4 × 3 example worked by hand. Use Next, or the <kbd>←</kbd> <kbd>→</kbd> keys.</p>
+<div class="ctr">
+<div>Samples<span class="stp"><button id="nMinus" aria-label="Fewer samples">−</button><output id="nv"></output><button id="nPlus" aria-label="More samples">+</button></span></div>
+<div>Features<span class="stp"><button id="dMinus" aria-label="Fewer features">−</button><output id="dv"></output><button id="dPlus" aria-label="More features">+</button></span></div>
+<label for="k">Keep components<select id="k"></select></label>
+<label for="dp">Decimals<select id="dp"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+<label class="ck"><input type="checkbox" id="std" checked> Standardize</label>
+<label class="ck"><input type="checkbox" id="hand" checked> Round each step like hand work</label>
+<a href="#data">Edit values</a>
+</div>
+</div></header>
+
+<style>
+.sim{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1.05fr);gap:clamp(18px,2.4vw,36px);align-items:start}
+@media(max-width:1150px){.sim{grid-template-columns:200px minmax(0,1fr)}.plate{grid-column:2}}
+@media(max-width:800px){.sim{grid-template-columns:minmax(0,1fr)}.plate{grid-column:auto}}
+.rail{position:sticky;top:12px;border-left:2px solid var(--rule)}
+@media(max-width:800px){.rail{position:static;border-left:0;display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}}
+.rail>button{display:flex;justify-content:space-between;width:100%;border:0;border-left:4px solid transparent;margin-left:-3px;background:none;text-align:left;font-size:15px;padding:8px 12px;min-height:44px}
+.rail>button span{color:var(--mute);font-size:13px;align-self:center}
+.rail>button.done{border-left-color:var(--pru)}
+.rail>button.cur{border-left-color:var(--hl);font-weight:700;background:var(--panel)}
+@media(max-width:800px){.rail>button{flex:none;width:auto;border:2px solid var(--rule);margin:0;gap:8px}.rail>button.cur{border-color:var(--ink);background:var(--hl);color:#0d0d12}.rail>button.done{border-color:var(--pru)}.rail ol{display:none}}
+.rail ol{list-style:none;margin:2px 0 10px;padding:0 0 0 14px}
+.rail ol button{border:0;background:none;padding:4px 8px;min-height:36px;font-size:14px;text-align:left;width:100%;color:var(--mute)}
+.rail ol button.cur{color:var(--ink);background:var(--hl);color:#0d0d12;font-weight:600}
+.plate{border:2px solid var(--ink);padding:clamp(14px,2vw,22px);margin:0;background:var(--bg)}
+@media(min-width:801px){.plate{position:sticky;top:12px}}
+.plate h3{font-size:21px;margin-bottom:14px}
+.plate h3 small{font:400 15px "IBM Plex Sans",sans-serif;color:var(--mute)}
+.mt{border-collapse:collapse;font-variant-numeric:tabular-nums lining-nums;margin:0 auto 14px;font-size:16px}
+.mt th,.mt td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+.mt th{font-weight:600;color:var(--mute);font-size:14px}
+.mt th:first-child{text-align:left}
+.mt .hi{background:var(--hl);color:#0d0d12;font-weight:600}
+.mt .hp{background:color-mix(in srgb,var(--pru) 18%,transparent);color:var(--pru);font-weight:600}
+.mt tfoot td,.mt tfoot th{border-bottom:0;color:var(--pru);font-weight:600}
+.mt .dim{opacity:.35}
+.hm{display:grid;gap:3px;margin:0 auto 14px;max-width:460px}
+.hm div{aspect-ratio:1.6;display:grid;place-items:center;font-variant-numeric:tabular-nums;font-size:15px;border:3px solid transparent}
+.hm .lb{background:none;color:var(--mute);font-size:14px;aspect-ratio:auto;padding:4px}
+.hm .cur{border-color:var(--hl)}
+.bars{display:grid;gap:10px;margin-bottom:12px}
+.br{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-variant-numeric:tabular-nums;font-size:15px}
+.br i{display:block;height:22px;background:var(--pru)}
+.br i.k{background:var(--rule)}
+.dv{position:relative;height:22px;background:linear-gradient(var(--ink),var(--ink)) center/2px 100% no-repeat}
+.dv i{position:absolute;top:0;height:22px}
+.plate svg{display:block;width:100%;height:auto}
+.plate svg text{font:14px "IBM Plex Sans",sans-serif;fill:var(--mute)}
+.cap{font-size:15px;color:var(--mute);margin:0}
+.ph{display:inline-block;font-weight:600;font-size:14px;background:var(--hl);color:#0d0d12;padding:2px 8px}
+.cnt{color:var(--mute);font-size:15px;float:right}
+.card h2{font-size:clamp(28px,3.2vw,38px);margin:12px 0 10px}
+.card p{margin:0 0 10px}
+.math{border-left:4px solid var(--pru);background:var(--panel);padding:4px 14px;margin:12px 0}
+.math .katex-display{margin:10px 0}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.ctl button{flex:1 1 auto;white-space:nowrap}.ctl .nx{flex:3 1 auto}
+#rng{width:100%;margin-top:14px;accent-color:var(--pru);height:28px}
+</style>
+<main class="band" style="padding-top:32px"><div class="wrap sim">
+<nav class="rail" id="tl" aria-label="Steps"></nav>
+<section class="card">
+<span class="cnt" id="cnt"></span>
+<span class="ph" id="ph"></span>
+<h2 id="st"></h2>
+<p id="sx"></p>
+<div id="sm"></div>
+<input type="range" id="rng" min="0" value="0" aria-label="Step">
+<div class="ctl">
+<button id="prev">Previous</button>
+<button id="play">Play</button>
+<button id="next" class="pri nx">Next step</button>
+<button id="rst">Restart</button>
+</div>
+</section>
+<figure class="plate" id="vis" aria-live="polite"></figure>
+</div></main>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.two h3{font-size:clamp(26px,3vw,32px);margin-bottom:8px}
+.note{color:var(--mute);font-size:15px;margin:0 0 14px}
+.ed{border-collapse:collapse}
+.ed th{font-size:14px;color:var(--mute);font-weight:600;padding:4px;text-align:left}
+.ed td{padding:3px}
+.ed input{width:84px;height:44px;font-size:16px;padding:0 8px;border:2px solid var(--rule);border-radius:0;background:var(--bg);text-align:right}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:18px}
+.big div{border:2px solid var(--rule);padding:12px 14px}
+.big .on{border-color:var(--pru)}
+.big span{display:block;font-size:14px;color:var(--mute)}
+.big strong{font:700 32px 'Space Grotesk',sans-serif}
+.big .on strong{color:var(--pru)}
+</style>
+<section class="band" id="data"><div class="wrap two">
+<div>
+<h3>Your data</h3>
+<p class="note">One row per sample, one column per feature. Change any value and every step recomputes. Use the + and − buttons above to add samples or features.</p>
+<div class="scroll"><table class="ed" id="ed"></table></div>
+<div class="row"><button id="ex">Load the hand-worked example</button><button id="rnd">Random data</button></div>
+</div>
+<div>
+<h3 id="rh"></h3>
+<div class="big" id="big"></div>
+<div class="scroll"><table class="mt" id="yt" style="margin:0"></table></div>
+</div>
+</div></section>
+
+<style>
+.fs{background:var(--band);color:#fff}
+.fs h3{font-size:clamp(26px,3vw,32px);margin-bottom:16px}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.fg div{background:var(--bg);color:var(--ink);padding:14px 16px;border-top:4px solid var(--hl)}
+.fg b{font:700 16px 'Space Grotesk',sans-serif;color:var(--pru)}
+.fg p{margin:4px 0 0;font-size:15px;color:var(--mute)}
+</style>
+<section class="band fs"><div class="wrap">
+<h3>Formulas used</h3>
+<div class="fg" id="fg"></div>
+</div></section>
+
+<footer class="band" style="color:var(--mute);font-size:15px"><div class="wrap">Works for 2–12 samples and 2–6 features. With “Round each step like hand work” on, every intermediate result is rounded before the next step uses it, as on paper; turn it off for full precision. An eigenvector’s sign is arbitrary: here the component fixed at 1 stays positive, as in the hand-worked example.</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>
+{
+const EX=[[1,5,3],[4,2,6],[1,4,3],[4,4,1]];
+let st={X:EX.map(r=>r.slice()),k:2,dp:3,std:true,hand:true,step:0};
+const $=i=>document.getElementById(i),R=String.raw,root=document.documentElement;
+const G=x=>String(+(+x).toFixed(6));
+const F=x=>{const s=(Math.abs(x)<1e-12?0:x).toFixed(st.dp);return /^-0\.0*$/.test(s)?s.slice(1):s};
+const P=x=>x<0?`(${F(x)})`:F(x);
+const PG=x=>x<0?`(${G(x)})`:G(x);
+const bm=rows=>R`\begin{bmatrix}${rows.map(r=>r.join(' & ')).join(R`\\`)}\end{bmatrix}`;
+const roman=i=>['i','ii','iii','iv','v','vi'][i];
+function poly(c,v){let o='';c.forEach((x,i)=>{const e=c.length-1-i;if(Math.abs(x)<1e-12||+F(Math.abs(x))===0)return;const a=F(Math.abs(x)),coef=e>0&&+a===1?'':a,t=coef+(e>0?v+(e>1?`^{${e}}`:''):'');o+=o?(x<0?' - ':' + ')+t:(x<0?'-':'')+t});return o||'0'}
+
+function jacobi(A){const n=A.length,a=A.map(r=>r.slice()),V=A.map((r,i)=>r.map((_,j)=>+(i===j)));
+for(let sw=0;sw<100;sw++){let off=0;for(let p=0;p<n;p++)for(let q=p+1;q<n;q++)off+=a[p][q]**2;if(off<1e-24)break;
+for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){if(Math.abs(a[p][q])<1e-300)continue;const th=(a[q][q]-a[p][p])/(2*a[p][q]),t=(th>=0?1:-1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
+for(let k=0;k<n;k++){const x=a[k][p],y=a[k][q];a[k][p]=c*x-s*y;a[k][q]=s*x+c*y}
+for(let k=0;k<n;k++){const x=a[p][k],y=a[q][k];a[p][k]=c*x-s*y;a[q][k]=s*x+c*y}
+for(let k=0;k<n;k++){const x=V[k][p],y=V[k][q];V[k][p]=c*x-s*y;V[k][q]=s*x+c*y}}}
+return a.map((r,i)=>({val:r[i],vec:V.map(row=>row[i])}))}
+function charpoly(A){const n=A.length,I=A.map((r,i)=>r.map((_,j)=>+(i===j)));let M=A.map(r=>r.map(()=>0));const c=Array(n+1).fill(0);c[n]=1;
+for(let k=1;k<=n;k++){const AM=A.map((r,i)=>r.map((_,j)=>r.reduce((s,x,l)=>s+x*M[l][j],0)));M=AM.map((r,i)=>r.map((x,j)=>x+c[n-k+1]*I[i][j]));
+const AM2=A.map((r,i)=>r.reduce((s,x,l)=>s+x*M[l][i],0));c[n-k]=-AM2.reduce((s,x)=>s+x,0)/k}
+return c.slice().reverse()}
+function solve(A,b){const n=A.length,M=A.map((r,i)=>[...r,b[i]]);
+for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-12)return null;[M[c],M[p]]=[M[p],M[c]];
+for(let r=0;r<n;r++)if(r!==c){const f=M[r][c]/M[c][c];for(let k=c;k<=n;k++)M[r][k]-=f*M[c][k]}}
+return M.map((r,i)=>r[n]/r[i])}
+
+function pca(S){
+const X=S.X,n=X.length,d=X[0].length,r=x=>S.hand?Math.round(x*10**S.dp)/10**S.dp:x,ix=[...Array(n).keys()],jx=[...Array(d).keys()];
+const mean=jx.map(j=>r(X.reduce((s,row)=>s+row[j],0)/n));
+const ss=jx.map(j=>X.reduce((s,row)=>s+(row[j]-mean[j])**2,0));
+const sd=jx.map(j=>r(Math.sqrt(ss[j]/(n-1))));
+const Z=X.map(row=>row.map((x,j)=>S.std?(sd[j]?r((x-mean[j])/sd[j]):0):r(x-mean[j])));
+const C=jx.map(i=>jx.map(j=>0));
+const vraw=[];for(let i=0;i<d;i++)for(let j=i;j<d;j++){C[i][j]=C[j][i]=r(ix.reduce((s,k)=>s+Z[k][i]*Z[k][j],0)/(n-1))}
+if(S.std)for(let j=0;j<d;j++)if(sd[j]){vraw[j]=C[j][j];C[j][j]=1}
+const eig=jacobi(C).sort((a,b)=>b.val-a.val);
+const c0=C[0][0],useA=jx.every(j=>Math.abs(C[j][j]-c0)<1e-9);
+let lam,coef,aroots=null;
+if(useA){coef=charpoly(C.map((row,i)=>row.map((x,j)=>i===j?0:-x))).map(r);aroots=eig.map(e=>r(c0-e.val));lam=aroots.map(a=>r(c0-a))}
+else{coef=charpoly(C).map(r);lam=eig.map(e=>r(e.val))}
+const total=lam.reduce((a,b)=>a+b,0);
+const vecs=[];
+for(let m=0;m<Math.min(S.k,d);m++){const M=C.map((row,i)=>row.map((x,j)=>i===j?r(x-lam[m]):x)),jv=eig[m].vec,mx=Math.max(...jv.map(Math.abs));
+let p=d-1;if(Math.abs(jv[p])<.1*mx)p=jv.reduce((b,x,i)=>Math.abs(x)>Math.abs(jv[b])?i:b,0);
+const oth=jx.filter(j=>j!==p);let sol=solve(oth.map(i=>oth.map(j=>M[i][j])),oth.map(i=>-M[i][p])),fb=false;
+let v=jx.map(()=>0);v[p]=1;
+if(sol&&sol.every(Number.isFinite)&&Math.max(...sol.map(Math.abs))<1e6)oth.forEach((j,t)=>v[j]=r(sol[t]));else{fb=true;v=jv.map(x=>r(x/jv[p]))}
+const norm=r(Math.sqrt(v.reduce((s,x)=>s+x*x,0))),E=v.map(x=>r(x/norm));
+vecs.push({M,p,oth,v,norm,E,fb,CE:jx.map(i=>jx.reduce((s,j)=>s+C[i][j]*E[j],0))})}
+const k=vecs.length,Y=X.map((_,i)=>vecs.map(e=>r(jx.reduce((s,j)=>s+Z[i][j]*e.E[j],0))));
+return {n,d,k,ix,jx,mean,ss,sd,Z,C,vraw,useA,c0,coef,aroots,lam,total,vecs,Y}}
+
+function steps(S,o){
+const {n,d,k,ix,jx,mean,ss,sd,Z,C,lam,vecs,Y}=o,A=[],X=S.X,Fn=j=>`F_{${j+1}}`;
+A.push({ph:'Setup',t:'The data',v:{t:'data',col:-1},x:`${n} samples (rows) and ${d} features (columns). PCA looks for new axes, mixes of the original features, ordered by how much of the data’s spread each one captures, and keeps the top ${k} of them.`,
+m:[R`X=${bm(X.map(r=>r.map(G)))}`,R`n=${n}\text{ samples},\quad d=${d}\text{ features}\;\longrightarrow\;${k}\text{ principal component${k>1?'s':''}}`]});
+for(const j of jx){const col=X.map(r=>r[j]);
+A.push({ph:'1. Mean and standard deviation',t:`Mean and spread of F${j+1}`,v:{t:'data',col:j},
+x:j===0?'Find the centre (mean) and spread (sample standard deviation, which divides by n − 1) of every feature.':`Same two numbers for F${j+1}.`,
+m:[R`\bar{x}_{${j+1}}=\frac{${col.map(G).join('+')}}{${n}}=${F(mean[j])}`,R`s_{${j+1}}=\sqrt{\frac{${col.map(x=>`(${G(x)}-${P(mean[j])})^2`).join('+')}}{${n}-1}}=\sqrt{\frac{${F(ss[j])}}{${n-1}}}=${F(sd[j])}`]})}
+const zph=S.std?'2. Standardization':'2. Centring';
+for(const j of jx)A.push({ph:zph,t:S.std?`Standardize F${j+1}`:`Centre F${j+1}`,v:{t:'z',col:j},
+x:(S.std?(j===0?'Turn every value into a z-score: how many standard deviations it sits from its feature’s mean. This puts all features on the same scale.':`Same for F${j+1}.`):(j===0?'Subtract each feature’s mean so the data is centred on 0. Without dividing by s, features with bigger units carry more weight.':`Same for F${j+1}.`))+(S.std&&!sd[j]?' This feature never changes (s = 0), so its z-scores are set to 0.':''),
+m:[S.std?R`z=\frac{x-\bar{x}_{${j+1}}}{s_{${j+1}}}=\frac{x-${P(mean[j])}}{${F(sd[j])}}`:R`x_c=x-\bar{x}_{${j+1}}=x-${P(mean[j])}`,...ix.map(i=>S.std?R`z_{${i+1}${j+1}}=\frac{${G(X[i][j])}-${P(mean[j])}}{${F(sd[j])}}=${F(Z[i][j])}`:R`x_{${i+1}${j+1}}=${G(X[i][j])}-${P(mean[j])}=${F(Z[i][j])}`)]});
+A.push({ph:zph,t:S.std?'The standardized matrix Z':'The centred matrix',v:{t:'z',col:d},x:S.std?'Every column now has mean 0 and standard deviation 1, so a feature measured in big units no longer dominates.':'Every column now has mean 0. This centred matrix is called Z below.',m:[R`Z=${bm(Z.map(r=>r.map(F)))}`]});
+let ci=0;
+for(let i=0;i<d;i++)for(let j=i;j<d;j++){const pr=ix.map(t=>R`${P(Z[t][i])}\times${P(Z[t][j])}`).join('+');
+A.push({ph:'3. Covariance matrix',t:i===j?`Variance of F${i+1}`:`Covariance of F${i+1} and F${j+1}`,v:{t:'cov',i,j,c:ci++},
+x:(i===0&&j===0?'After centring, every mean is 0, so covariance is the sum of products of two columns, divided by n − 1. A feature’s covariance with itself is its variance':i===j?`F${i+1} with itself gives its variance`:`Positive means F${i+1} and F${j+1} rise together; negative means one rises as the other falls`)+(S.std&&i===j?', which is 1 after standardization (up to rounding).':'.'),
+m:[R`\operatorname{${i===j?'Var':'Cov'}}(${i===j?Fn(i):Fn(i)+','+Fn(j)})=\frac{\sum_{t=1}^{n} z_{t${i+1}}\,z_{t${j+1}}}{n-1}`,R`=\frac{${pr}}{${n-1}}=${i===j&&o.vraw[i]!==undefined?F(o.vraw[i])+(Math.abs(o.vraw[i]-1)>1e-12?R`\approx 1`:''):F(C[i][j])}`]})}
+A.push({ph:'3. Covariance matrix',t:'The covariance matrix C',v:{t:'C'},x:`C is ${d} × ${d} and symmetric: Cov(Fi, Fj) = Cov(Fj, Fi), so only the upper half had to be computed.${S.std?' With standardized data it is also the correlation matrix.':''}`,m:[R`C=${bm(C.map(r=>r.map(F)))}`]});
+const sym=(f)=>C.map((r,i)=>r.map((x,j)=>i===j?f(x):F(x)));
+const ph4='4. Eigenvalues';
+A.push({ph:ph4,t:'Set up the characteristic equation',v:{t:'Cl'},x:'An eigenvector of C only gets stretched, not turned, when multiplied by C, and the stretch factor is its eigenvalue λ. The eigenvalues are the values that make C − λI singular, so its determinant must be 0.'+(o.useA?` Every diagonal entry is the same (${G(o.c0)}), so let a = ${G(o.c0)} − λ to keep the algebra short.`:''),
+m:[R`\det(C-\lambda I)=0`,R`C-\lambda I=${bm(sym(x=>`${F(x)}-\lambda`))}`,...(o.useA?[R`a=${G(o.c0)}-\lambda:\quad ${bm(sym(()=>'a'))}`]:[])]});
+let ex=[];const v_=o.useA?'a':R`\lambda`;
+if(o.useA&&d===3){const b=C[0][1],c=C[0][2],e=C[1][2];
+ex=[R`\det(C-\lambda I)=a\begin{vmatrix}a&${F(e)}\\${F(e)}&a\end{vmatrix}-${P(b)}\begin{vmatrix}${F(b)}&${F(e)}\\${F(c)}&a\end{vmatrix}+${P(c)}\begin{vmatrix}${F(b)}&a\\${F(c)}&${F(e)}\end{vmatrix}`,
+R`=a(${poly([1,0,-e*e],'a')})-${P(b)}(${poly([b,-c*e],'a')})+${P(c)}(${poly([-c,b*e],'a')})`,R`=${poly(o.coef,'a')}=0`]}
+else if(o.useA&&d===2){const b=C[0][1];ex=[R`\begin{vmatrix}a&${F(b)}\\${F(b)}&a\end{vmatrix}=a\cdot a-${P(b)}^2=${poly(o.coef,'a')}=0`]}
+else if(d===2){ex=[R`(${F(C[0][0])}-\lambda)(${F(C[1][1])}-\lambda)-${P(C[0][1])}^2=0`,R`${poly(o.coef,R`\lambda`)}=0`]}
+else ex=[R`\det(${o.useA?'C-\\lambda I':'\\lambda I-C'})=${poly(o.coef,v_)}=0`];
+A.push({ph:ph4,t:'Expand the determinant',v:{t:'Cl'},x:d<=3?(d===3?'Expand along the first row (cofactor expansion): each entry times the determinant of the 2 × 2 block left after crossing out its row and column, with signs + − +.':'For a 2 × 2 matrix the determinant is the product of the diagonal minus the product of the off-diagonal.'):`With ${d} features this is a degree-${d} polynomial. The same first-row cofactor expansion applies, just with more terms; the page expands it and shows the result.`,m:ex});
+A.push({ph:ph4,t:'Solve for the eigenvalues',v:{t:'eig',sorted:false},x:`The ${d} roots of the polynomial (from a calculator or numerical solver) give the ${d} eigenvalues.`,
+m:o.useA?o.aroots.map((a,i)=>R`a_{${i+1}}=${F(a)}\;\Rightarrow\;\lambda=${G(o.c0)}-a_{${i+1}}=${G(o.c0)}-${P(a)}=${F(lam[i])}`):lam.map((l,i)=>R`\lambda_{${i+1}}=${F(l)}`)});
+A.push({ph:ph4,t:'Sort the eigenvalues',v:{t:'eig',sorted:true},x:'Order them from largest to smallest. The largest belongs to PC1, the direction of greatest spread. Their sum always equals the trace of C (the sum of its diagonal), which is a handy check.',
+m:[...lam.map((l,i)=>R`\lambda_{${i+1}}=${F(l)}\;\rightarrow\;\text{PC}_{${i+1}}`),R`\textstyle\sum\lambda=${lam.map(F).join('+')}=${F(o.total)}\approx\operatorname{tr}(C)=${F(C.reduce((s,r,i)=>s+r[i],0))}`]});
+vecs.forEach((e,m)=>{const ph5='5. Eigenvectors',vs=jx.map(j=>[`v_{${j+1}}`]);
+const eq=jx.map(i=>R`${jx.map((j,t)=>`${t&&e.M[i][j]>=0?'+':''}${F(e.M[i][j])}v_{${j+1}}`).join('')}=0\quad(${roman(i)})`);
+const red=e.oth.map(i=>R`${e.oth.map((j,t)=>`${t&&e.M[i][j]>=0?'+':''}${F(e.M[i][j])}v_{${j+1}}`).join('')}=${F(-e.M[i][e.p])}\quad(${roman(i)})`);
+A.push({ph:ph5,t:`Eigenvector for λ${m+1} = ${F(lam[m])}`,v:{t:'vec',m},x:`Put λ${m+1} back into (C − λI)v = 0. The system has endless solutions (any multiple of an eigenvector is one), so fix v${e.p+1} = 1 and solve the other equations for the rest.`+(e.fb?' Here those equations are nearly dependent, so the solution was taken from the numerical eigen solver.':''),
+m:[R`(C-\lambda_{${m+1}}I)\,v=0`,R`${bm(e.M.map(r=>r.map(F)))}${bm(vs)}=0`,...eq,R`\text{let } v_{${e.p+1}}=1:`,...red,R`\Rightarrow\;v=${bm(e.v.map(x=>[F(x)]))}`]});
+A.push({ph:ph5,t:`Normalize E${m+1}`,v:{t:'vecn',m},x:'Divide by the length so the eigenvector has length 1. The last line checks it: multiplying by C should only scale it by λ.',
+m:[R`\lVert v\rVert=\sqrt{${e.v.map(x=>`${P(x)}^2`).join('+')}}=${F(e.norm)}`,R`E_{${m+1}}=\frac{1}{${F(e.norm)}}${bm(e.v.map(x=>[F(x)]))}=${bm(e.E.map(x=>[F(x)]))}`,R`\text{check: }C\,E_{${m+1}}=${bm(e.CE.map(x=>[F(x)]))}\approx\lambda_{${m+1}}E_{${m+1}}=${bm(e.E.map(x=>[F(lam[m]*x)]))}`]})});
+A.push({ph:'6. Feature vector matrix',t:'Build W from the kept eigenvectors',v:{t:'W'},x:`Place the ${k} kept eigenvectors side by side as columns. W is ${d} × ${k}: it maps ${d} features to ${k} components.`,m:[R`W=\begin{bmatrix}${vecs.map((_,m)=>`E_{${m+1}}`).join(R`&`)}\end{bmatrix}=${bm(jx.map(j=>vecs.map(e=>F(e.E[j]))))}`]});
+const pc=lam.map(l=>o.total?l/o.total*100:0),cum=pc.slice(0,k).reduce((a,b)=>a+b,0);
+A.push({ph:'7. Explained variance',t:'How much each component explains',v:{t:'ev'},x:`Each eigenvalue is the variance along its component, so its share of the total says how much information that component keeps. The ${k} kept component${k>1?'s':''} preserve ${cum.toFixed(1)}%.`,
+m:[R`\text{total variance}=\textstyle\sum\lambda=${lam.map(F).join('+')}=${F(o.total)}`,...lam.map((l,i)=>R`\text{PC}_{${i+1}}:\;\frac{${F(l)}}{${F(o.total)}}=${(pc[i]/100).toFixed(3)}=${pc[i].toFixed(1)}\%`),R`\text{kept: }${pc.slice(0,k).map(x=>x.toFixed(1)+R`\%`).join('+')}=${cum.toFixed(1)}\%`]});
+vecs.forEach((e,m)=>A.push({ph:'8. Projection',t:`Scores on PC${m+1}`,v:{t:'proj',m},x:m===0?`Project every sample onto the new axes: Y = Z W. Each score is a dot product of the sample’s row in Z with an eigenvector.`:`Same dot products, now with E${m+1}.`,
+m:[R`y_{t${m+1}}=z_t\cdot E_{${m+1}}=${jx.map(j=>`${P(e.E[j])}\\,z_{t${j+1}}`).join('+')}`,...ix.map(i=>R`y_{${i+1}${m+1}}=${jx.map(j=>`${P(Z[i][j])}\\times${P(e.E[j])}`).join('+')}=${F(Y[i][m])}`)]}));
+A.push({ph:'8. Projection',t:'The data in principal components',v:{t:'final'},x:`Each sample was described by ${d} numbers (F1…F${d}); now ${k} number${k>1?'s':''} (PC1${k>1?'…PC'+k:''}) carry ${cum.toFixed(1)}% of the same variation.`,m:[R`Y=Z\,W=${bm(Y.map(r=>r.map(F)))}`]});
+return A}
+
+const tex=s=>{try{return katex.renderToString(s,{displayMode:true,throwOnError:false})}catch(e){return `<code>${s.replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]))}</code>`}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function table(head,rows,{hc=[],dimc=[],foot=[],rowl=i=>'S'+(i+1),hcell=()=>''}={}){
+return `<div class="scroll"><table class="mt"><thead><tr><th></th>${head.map((h,j)=>`<th class="${hc.includes(j)?'hi':''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr><th>${rowl(i)}</th>${r.map((x,j)=>`<td class="${hcell(i,j)||(hc.includes(j)?'hi':dimc.includes(j)?'dim':'')}">${x}</td>`).join('')}</tr>`).join('')}</tbody>${foot.length?`<tfoot>${foot.map(([l,r])=>`<tr><th>${l}</th>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tfoot>`:''}</table></div>`}
+function heat(o,cur,known,diag){const d=o.d,mx=Math.max(...o.C.flat().map(Math.abs))||1;
+let h=`<div class="hm" style="grid-template-columns:auto repeat(${d},minmax(0,1fr))"><div class="lb"></div>${o.jx.map(j=>`<div class="lb">F${j+1}</div>`).join('')}`;
+o.jx.forEach(i=>{h+=`<div class="lb">F${i+1}</div>`;o.jx.forEach(j=>{const k=known(i,j),x=o.C[i][j],p=Math.round(Math.abs(x)/mx*70),isc=cur&&((cur[0]===i&&cur[1]===j)||(cur[0]===j&&cur[1]===i));
+h+=`<div class="${isc?'cur':''}" style="${k?`background:color-mix(in srgb,var(${x>=0?'--pru':'--car'}) ${p}%,var(--bg));${p>60?'color:#fff':''}`:'background:var(--bg);color:var(--mute)'}">${diag&&i===j?(typeof diag==='function'?diag(x):diag):k?F(x):'·'}</div>`})});return h+'</div>'}
+function scatter(o,hm){const Y=o.Y,k=o.k,W=440,H=k>1?320:120,pad=36,xs=Y.map(r=>r[0]),ys=k>1?Y.map(r=>r[1]):Y.map(()=>0),mx=Math.max(1e-9,...xs.map(Math.abs))*1.15,my=Math.max(1e-9,...ys.map(Math.abs))*1.2;
+const X=x=>W/2+x/mx*(W/2-pad),Yp=y=>H/2-y/my*(H/2-pad);
+let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Samples plotted on the principal components"><line x1="${pad/2}" y1="${H/2}" x2="${W-pad/2}" y2="${H/2}" stroke="var(--rule)"/>${k>1?`<line x1="${W/2}" y1="${pad/2}" x2="${W/2}" y2="${H-pad/2}" stroke="var(--rule)"/><text x="${W/2+6}" y="${pad/2+10}">PC2</text>`:''}<text x="${W-pad/2}" y="${H/2-8}" text-anchor="end">PC1</text>`;
+Y.forEach((r,i)=>{const x=X(xs[i]),y=Yp(ys[i]),on=hm===i;s+=`<circle cx="${x}" cy="${y}" r="${on?9:7}" fill="var(--pru)"/><text x="${x+11}" y="${y-8}" style="fill:var(--ink)">S${i+1}</text>`});return s+'</svg>'}
+
+function vis(A,o,i){const s=A[i],v=s.v,X=st.X,hd=o.jx.map(j=>'F'+(j+1));let h='';
+const ft=(upto)=>[['mean',o.jx.map(j=>j<=upto?F(o.mean[j]):'·')],...(st.std?[['s',o.jx.map(j=>j<=upto?F(o.sd[j]):'·')]]:[])];
+if(v.t==='data'){h=`<h3>Data matrix X <small>${o.n} × ${o.d}</small></h3>`+table(hd,X.map(r=>r.map(G)),{hc:v.col>=0?[v.col]:[],foot:v.col>=0?ft(v.col):[]})+`<p class="cap">${v.col<0?'Rows are samples, columns are features.':`Highlighted: F${v.col+1}. Results collect in the bottom rows.`}</p>`}
+else if(v.t==='z'){h=`<h3>${st.std?'Standardized':'Centred'} matrix Z</h3>`+table(hd,o.Z.map(r=>r.map((x,j)=>j<=v.col?F(x):'·')),{hc:v.col<o.d?[v.col]:[],foot:ft(o.d)})+`<p class="cap">${v.col<o.d?`Filling column F${v.col+1} from the raw value, the mean and s.`:'Complete. Each column now has mean 0'+(st.std?' and standard deviation 1.':'.')}</p>`}
+else if(v.t==='cov'){const order=[];for(let a=0;a<o.d;a++)for(let b=a;b<o.d;b++)order.push(a+','+b);const kn=(a,b)=>order.indexOf(Math.min(a,b)+','+Math.max(a,b))<=v.c;
+h=`<h3>Covariance matrix C <small>filling entry (${v.i+1}, ${v.j+1})</small></h3>`+heat(o,[v.i,v.j],kn)+table(hd,o.Z.map(r=>r.map(F)),{hc:[v.i,v.j],dimc:o.jx.filter(j=>j!==v.i&&j!==v.j)})+`<p class="cap">The two highlighted columns of Z are multiplied row by row.</p>`}
+else if(v.t==='C'){h=`<h3>Covariance matrix C</h3>`+heat(o,null,()=>true)+`<p class="cap">Deeper blue: strong positive covariance. Deeper orange: strong negative.</p>`}
+else if(v.t==='Cl'){h=`<h3>${o.useA?'C − λI with a = '+G(o.c0)+' − λ':'C − λI'}</h3>`+heat(o,null,()=>true,o.useA?'a':x=>F(x)+'−λ')+`<p class="cap">Only the diagonal changes. The determinant of this matrix is a polynomial in ${o.useA?'a':'λ'}.</p>`}
+else if(v.t==='eig'){const mx=Math.max(...o.lam,1e-9);h=`<h3>Eigenvalues ${v.sorted?'<small>sorted, largest first</small>':''}</h3><div class="bars">${o.lam.map((l,i)=>`<div class="br"><span>${v.sorted?'PC'+(i+1):'λ'+(i+1)}</span><span><i style="width:${Math.max(0,l/mx*100)}%" class="${v.sorted&&i<o.k?'':'k'}"></i></span><span>${F(l)}</span></div>`).join('')}</div><p class="cap">${v.sorted?`Blue bars are the ${o.k} component${o.k>1?'s':''} to keep.`:'Each bar is the variance along one eigenvector direction.'}</p>`}
+else if(v.t==='vec'||v.t==='vecn'){const e=o.vecs[v.m];
+h=`<h3>C − λ${v.m+1}I <small>λ${v.m+1} = ${F(o.lam[v.m])}</small></h3>`+table(hd,e.M.map(r=>r.map(F)),{rowl:i=>`(${roman(i)})`,hcell:(i,j)=>j===e.p?'hp':i===e.p?'dim':''})+`<p class="cap">${v.t==='vec'?`Column v${e.p+1} is fixed at 1 and moves to the right-hand side. Equation (${roman(e.p)}) is dimmed: it is not needed.`:'Each eigenvector found so far, normalized to length 1:'}</p>`;
+if(v.t==='vecn')h+=o.vecs.slice(0,v.m+1).map((e,m)=>`<h3 style="margin-top:14px;font-size:17px">E${m+1}</h3><div class="bars">${e.E.map((x,j)=>`<div class="br"><span>F${j+1}</span><span class="dv"><i style="background:var(${x>=0?'--pru':'--car'});${x>=0?`left:50%;width:${x*50}%`:`right:50%;width:${-x*50}%`}"></i></span><span>${F(x)}</span></div>`).join('')}</div>`).join('')}
+else if(v.t==='W'){h=`<h3>Feature vector matrix W <small>${o.d} × ${o.k}</small></h3>`+table(o.vecs.map((_,m)=>'E'+(m+1)),o.jx.map(j=>o.vecs.map(e=>F(e.E[j]))),{rowl:j=>'F'+(j+1)})+`<p class="cap">Each column says how much of each feature goes into that component.</p>`}
+else if(v.t==='ev'){const pc=o.lam.map(l=>o.total?l/o.total*100:0);let c=0;h=`<h3>Explained variance</h3><div class="bars">${pc.map((p,i)=>{c+=p;return `<div class="br"><span>PC${i+1}</span><span><i style="width:${Math.max(0,p)}%" class="${i<o.k?'':'k'}"></i></span><span>${p.toFixed(1)}%</span></div>`}).join('')}</div><p class="cap">Blue: kept. Together they keep ${pc.slice(0,o.k).reduce((a,b)=>a+b,0).toFixed(1)}% of the variance.</p>`}
+else if(v.t==='proj'){h=`<h3>Projected data Y = Z W</h3>`+table(o.vecs.map((_,m)=>'PC'+(m+1)),o.Y.map(r=>r.map((x,m)=>m<=v.m?F(x):'·')),{hc:[v.m]})+(o.k>1&&v.m===o.k-1||o.k===1?scatter(o):'')+`<p class="cap">Filling the PC${v.m+1} column.</p>`}
+else if(v.t==='final'){h=`<h3>Samples in principal component space</h3>`+scatter(o)+table(o.vecs.map((_,m)=>'PC'+(m+1)),o.Y.map(r=>r.map(F)))+`<p class="cap">${o.k>1?'Horizontal: PC1. Vertical: PC2.':'All samples on the single PC1 axis.'}${o.k>2?' Only the first two components are plotted.':''}</p>`}
+$('vis').innerHTML=h}
+
+let cur;
+function render(){
+const o=pca(st),A=steps(st,o);cur={o,A};
+if(st.step>=A.length)st.step=A.length-1;
+const i=st.step,s=A[i];
+$('cnt').textContent=`Step ${i+1} of ${A.length}`;$('ph').textContent=s.ph;$('st').textContent=s.t;$('sx').textContent=s.x;
+$('sm').innerHTML=`<div class="math scroll">${s.m.map(tex).join('')}</div>`;
+$('rng').max=A.length-1;$('rng').value=i;$('prev').disabled=i===0;$('next').disabled=i===A.length-1;
+vis(A,o,i);
+const ph=[...new Set(A.map(x=>x.ph))];
+const cp=s.ph;$('tl').innerHTML=ph.map(p=>{const js=A.map((x,j)=>x.ph===p?j:-1).filter(j=>j>=0),done=js[js.length-1]<i;return `<button data-j="${js[0]}" class="${p===cp?'cur':done?'done':''}">${esc(p.replace(/^\d+\. /,''))}<span>${js.length}</span></button>`+(p===cp?`<ol>${js.map(j=>`<li><button data-j="${j}" class="${j===i?'cur':''}">${esc(A[j].t)}</button></li>`).join('')}</ol>`:'')}).join('');
+const pc=o.lam.map(l=>o.total?l/o.total*100:0),cum=pc.slice(0,o.k).reduce((a,b)=>a+b,0);
+$('rh').textContent=`${o.d} features → ${o.k} component${o.k>1?'s':''}, keeping ${cum.toFixed(1)}% of the variance`;
+$('big').innerHTML=pc.map((p,j)=>`<div class="${j<o.k?'on':''}"><span>PC${j+1} · λ = ${F(o.lam[j])}</span><strong>${p.toFixed(1)}%</strong></div>`).join('');
+hot();
+if(innerWidth<=800){const c=$('tl').querySelector(':scope>button.cur');if(c)$('tl').scrollLeft=c.offsetLeft-16}
+$('yt').innerHTML=`<thead><tr><th>Sample</th>${o.vecs.map((_,m)=>`<th>PC${m+1}</th>`).join('')}</tr></thead><tbody>${o.Y.map((r,t)=>`<tr><th>S${t+1}</th>${r.map(x=>`<td>${F(x)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+}
+function ctrls(){const n=st.X.length,d=st.X[0].length;$('nv').textContent=n;$('dv').textContent=d;
+$('nMinus').disabled=n<=2;$('nPlus').disabled=n>=12;$('dMinus').disabled=d<=2;$('dPlus').disabled=d>=6;
+if(st.k>d)st.k=d;$('k').innerHTML=[...Array(d).keys()].map(i=>`<option value="${i+1}"${i+1===st.k?' selected':''}>${i+1}</option>`).join('');
+$('dp').value=st.dp;$('std').checked=st.std;$('hand').checked=st.hand}
+function editor(){const d=st.X[0].length;
+$('ed').innerHTML=`<thead><tr><th>Sample</th>${[...Array(d).keys()].map(j=>`<th>F${j+1}</th>`).join('')}</tr></thead><tbody>${st.X.map((r,i)=>`<tr><th>S${i+1}</th>${r.map((x,j)=>`<td><input type="number" step="any" id="x${i}_${j}" value="${x}" aria-label="Sample ${i+1}, feature ${j+1}"></td>`).join('')}</tr>`).join('')}</tbody>`}
+const rint=()=>Math.floor(Math.random()*9)+1;
+function reshape(fn){stop();fn();st.step=0;ctrls();editor();render()}
+
+const forms=[
+['Mean',R`\bar{x}=\frac{1}{n}\sum_{t=1}^{n}x_t`,'Centre of each feature.'],
+['Sample standard deviation',R`s=\sqrt{\frac{\sum_{t}(x_t-\bar{x})^2}{n-1}}`,'Spread of each feature.'],
+['Standardization (z-score)',R`z=\frac{x-\bar{x}}{s}`,'Puts every feature on the same scale.'],
+['Covariance',R`\operatorname{Cov}(F_i,F_j)=\frac{\sum_t z_{ti}\,z_{tj}}{n-1},\quad C=\frac{Z^{\top}Z}{n-1}`,'How two features vary together.'],
+['Characteristic equation',R`\det(C-\lambda I)=0`,'Its roots are the eigenvalues.'],
+['Eigenvector',R`(C-\lambda I)\,v=0,\qquad E=\frac{v}{\lVert v\rVert}`,'Direction of each principal component.'],
+['Explained variance ratio',R`\text{EVR}_i=\frac{\lambda_i}{\sum_j\lambda_j}`,'Share of the spread each component keeps.'],
+['Projection',R`Y=Z\,W,\qquad W=[E_1\;\cdots\;E_k]`,'New coordinates of every sample.']];
+$('fg').innerHTML=forms.map(([t,f,d])=>`<div><b>${t}</b>${tex(f)}<p>${d}</p></div>`).join('');
+
+let timer=null;
+const go=i=>{st.step=Math.max(0,Math.min(cur.A.length-1,i));render()};
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+$('prev').onclick=()=>{stop();go(st.step-1)};
+$('next').onclick=()=>{stop();go(st.step+1)};
+$('rst').onclick=()=>{stop();go(0)};
+$('rng').oninput=e=>{stop();go(+e.target.value)};
+$('play').onclick=()=>{if(timer){stop();return}if(st.step>=cur.A.length-1)go(0);$('play').textContent='Pause';timer=setInterval(()=>{if(st.step>=cur.A.length-1){stop();return}go(st.step+1)},3000)};
+$('tl').onclick=e=>{const b=e.target.closest('button');if(b){stop();go(+b.dataset.j)}};
+document.addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;if(e.key==='ArrowRight'){stop();go(st.step+1)}else if(e.key==='ArrowLeft'){stop();go(st.step-1)}});
+$('nPlus').onclick=()=>reshape(()=>st.X.push(st.X[0].map(rint)));
+$('nMinus').onclick=()=>reshape(()=>st.X.pop());
+$('dPlus').onclick=()=>reshape(()=>st.X.forEach(r=>r.push(rint())));
+$('dMinus').onclick=()=>reshape(()=>st.X.forEach(r=>r.pop()));
+$('k').onchange=e=>{st.k=+e.target.value;render()};
+$('dp').onchange=e=>{st.dp=+e.target.value;render()};
+$('std').onchange=e=>{st.std=e.target.checked;render()};
+$('hand').onchange=e=>{st.hand=e.target.checked;render()};
+$('ed').addEventListener('input',e=>{const m=e.target.id.match(/^x(\d+)_(\d+)$/),x=parseFloat(e.target.value);if(m&&Number.isFinite(x)){st.X[+m[1]][+m[2]]=x;render()}});
+$('ex').onclick=()=>reshape(()=>{st.X=EX.map(r=>r.slice());st.k=2});
+$('rnd').onclick=()=>reshape(()=>{st.X=st.X.map(r=>r.map(rint))});
+
+const MOON='<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',SUN='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>';
+function theme(t){root.dataset.theme=t;$('theme').innerHTML=t==='dark'?SUN+'Day mode':MOON+'Night mode';try{localStorage.setItem('pca-theme',t)}catch(e){}}
+let saved=null;try{saved=localStorage.getItem('pca-theme')}catch(e){}
+theme(saved||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('theme').onclick=()=>theme(root.dataset.theme==='dark'?'light':'dark');
+
+function hot(){window.claude?.hot?.snapshot?.(()=>({st}))}
+function start(d){if(d&&d.st&&Array.isArray(d.st.X))st={...st,...d.st};ctrls();editor();render()}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
